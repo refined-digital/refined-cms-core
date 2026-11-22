@@ -312,7 +312,7 @@ class PageController extends CoreController
         if (isset($page->assetAggregate) && \Str::contains($view, '_captcha')) {
             $page->assetAggregate->addModuleScript(
                 'recaptcha',
-                '//www.google.com/recaptcha/api.js?render='.env('RECAPTCHA_SITE_KEY'),
+                'https://www.google.com/recaptcha/api.js?render='.e(config('form-builder.recaptcha_site_key')),
                 ['async', 'defer']
             );
         }
