@@ -1,4 +1,5 @@
-@if (isset($content->link) && $content->link)
+{{-- checkLink() turns an empty url into the site url, so check the raw url --}}
+@if (filled(((object) ($content->link ?? []))->url ?? null))
     @php
         $link = format()->linkAttributes((object) $content->link);
         $classes = [
