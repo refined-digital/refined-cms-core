@@ -20,6 +20,8 @@ class Favicon
             $filePath = public_path($url);
         }
 
+        abort_unless(is_file($filePath), 404);
+
         return response()->file($filePath);
     }
 

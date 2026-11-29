@@ -133,7 +133,7 @@ class RefinedSearch {
             $keywords = explode(' ', $this->keyword);
         }
         // end todo;
-        return preg_replace($this->pregStart.$this->keyword.$this->pregEnd, "<span class=\"search__highlight\">$0</span>", $content);
+        return preg_replace($this->pregStart.preg_quote($this->keyword, '/').$this->pregEnd, "<span class=\"search__highlight\">$0</span>", $content);
     }
 
     private function formatContent($result)
