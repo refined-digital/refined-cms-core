@@ -46,6 +46,7 @@ import PageBuilderPanel from './components/PageBuilderPanel.vue';
 import AddBlockModal from './components/AddBlockModal.vue';
 import Workspace from './components/Workspace.vue';
 import WorkspaceFormField from './components/WorkspaceFormField.vue';
+import PaneResizer from './components/PaneResizer.vue';
 import RepeatableRows from './components/RepeatableRows.vue';
 
 window.dragula = dragula;
@@ -218,6 +219,7 @@ app.component('rd-page-builder-panel', PageBuilderPanel);
 app.component('rd-add-block-modal', AddBlockModal);
 app.component('rd-workspace', Workspace);
 app.component('rd-workspace-form-field', WorkspaceFormField);
+app.component('rd-pane-resizer', PaneResizer);
 app.component('rd-repeatable-rows', RepeatableRows);
 app.component('Icon', Icon);
 

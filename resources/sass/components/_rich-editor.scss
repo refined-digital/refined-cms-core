@@ -155,6 +155,16 @@
     .ProseMirror {
       min-height: 200px;
       outline: none;
+
+      img {
+        max-width: 100%;
+        cursor: pointer;
+      }
+
+      img.ProseMirror-selectednode {
+        outline: 2px solid #6fbf4c;
+        outline-offset: 2px;
+      }
     }
   }
 

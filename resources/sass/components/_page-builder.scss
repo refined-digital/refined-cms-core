@@ -230,6 +230,21 @@
     }
   }
 
+  // drag handle between the panel and the preview, PaneResizer.vue sets the panel width
+  &__resizer {
+    flex: 0 0 6px;
+    cursor: col-resize;
+    background: transparent;
+    position: relative;
+    z-index: 1;
+    touch-action: none;
+
+    &:hover,
+    &:active {
+      background: #6fbf4c;
+    }
+  }
+
   &__pane-note {
     color: #888;
   }
@@ -572,5 +587,15 @@
     font-size: 12px;
     color: #888;
     line-height: 1.35;
+  }
+}
+
+// stop text selection and the preview iframe from grabbing the pointer mid drag
+body.is-resizing-panel {
+  cursor: col-resize;
+  user-select: none;
+
+  .pages-workspace__preview iframe {
+    pointer-events: none;
   }
 }

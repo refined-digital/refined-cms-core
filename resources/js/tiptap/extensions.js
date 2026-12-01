@@ -38,15 +38,30 @@ const RefinedLink = Link.extend({
   HTMLAttributes: {},
 });
 
+// reads a width/height attribute, falling back to a px size in the inline style
+// (old trumbowyg content) so the image modal can show and change it
+function sizeAttr(name) {
+  return {
+    default: null,
+    parseHTML: (el) => {
+      const px = /^(\d+(?:\.\d+)?)px$/.exec(el.style[name] || '');
+      return el.getAttribute(name) || (px ? px[1] : null);
+    },
+  };
+}
+
 const RefinedImage = Image.extend({
   addAttributes() {
     return {
       ...this.parent?.(),
       ...keepAttrs(['id', 'class']),
+      width: sizeAttr('width'),
+      height: sizeAttr('height'),
     };
   },
 }).configure({
-  inline: false,
+  // inline so an image can carry a link mark, a block image drops its <a> on save
+  inline: true,
   allowBase64: true,
 });
 

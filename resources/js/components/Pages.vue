@@ -239,6 +239,8 @@
         </template>
       </section>
 
+      <rd-pane-resizer></rd-pane-resizer>
+
       <section class="pages-workspace__preview">
         <iframe
           v-if="page.id && !page.newPage"

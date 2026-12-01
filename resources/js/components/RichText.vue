@@ -33,7 +33,7 @@
 
       <button type="button" class="rich-editor__btn" :class="{ 'is-active': editor.isActive('link') }" title="Insert Link" @click="openLinkModal"><i class="fas fa-link"></i></button>
       <button type="button" class="rich-editor__btn" title="Remove Link" @click="editor.chain().focus().unsetLink().run()"><i class="fas fa-unlink"></i></button>
-      <button type="button" v-if="!reduced" class="rich-editor__btn" title="Insert Image" @click="openImageModal()"><i class="fas fa-image"></i></button>
+      <button type="button" v-if="!reduced" class="rich-editor__btn" :class="{ 'is-active': editor.isActive('image') }" title="Insert / Edit Image" @click="openImageModal(editor.isActive('image') ? editor.getAttributes('image') : null)"><i class="fas fa-image"></i></button>
       <button type="button" v-if="!reduced" class="rich-editor__btn" title="Embed Video" @click="embedVideo"><i class="fab fa-youtube"></i></button>
 
       <template v-if="!reduced">
@@ -82,6 +82,10 @@
           <input type="hidden" v-model="imageModal.src" :id="`${editorId}-image-src`">
           <label>Alternative Text</label>
           <input type="text" class="form__control" v-model="imageModal.alt">
+          <label>Width</label>
+          <input type="number" min="1" class="form__control" v-model="imageModal.width" placeholder="Natural width">
+          <label>Height</label>
+          <input type="number" min="1" class="form__control" v-model="imageModal.height" placeholder="Natural height">
           <label>Id</label>
           <input type="text" class="form__control" v-model="imageModal.elId">
           <label>Class</label>
@@ -214,6 +218,11 @@ const editor = useEditor({
   extensions: buildExtensions({ ...richConfig, tokenLabels }),
   editorProps: {
     attributes: { class: 'rich-editor__editable' },
+    handleDoubleClickOn: (view, pos, node) => {
+      if (node.type.name !== 'image') return false;
+      openImageModal(node.attrs);
+      return true;
+    },
   },
   onUpdate: ({ editor: e }) => {
     // store raw tokens, never the chip markup
@@ -288,6 +297,8 @@ const imageModal = reactive({
   editing: false,
   src: '',
   alt: '',
+  width: '',
+  height: '',
   elId: '',
   className: '',
 });
@@ -296,6 +307,8 @@ function openImageModal(existing = null) {
   imageModal.editing = !!existing;
   imageModal.src = existing?.src || '';
   imageModal.alt = existing?.alt || '';
+  imageModal.width = existing?.width || '';
+  imageModal.height = existing?.height || '';
   imageModal.elId = existing?.id || '';
   imageModal.className = existing?.class || '';
   imageModal.open = true;
@@ -316,12 +329,20 @@ function confirmImage() {
     closeImageModal();
     return;
   }
-  editor.value.chain().focus().setImage({
+  const attrs = {
     src: imageModal.src,
     alt: imageModal.alt || null,
+    width: imageModal.width || null,
+    height: imageModal.height || null,
     id: imageModal.elId || null,
     class: imageModal.className || null,
-  }).run();
+  };
+  // editing keeps the image's link and other attributes, inserting adds a new one
+  if (imageModal.editing) {
+    editor.value.chain().focus().updateAttributes('image', attrs).run();
+  } else {
+    editor.value.chain().focus().setImage(attrs).run();
+  }
   closeImageModal();
 }
 
@@ -440,7 +461,10 @@ function confirmLink() {
   const hasSelection = from !== to;
   const text = m.text || url;
 
-  if (hasSelection) {
+  if (editor.value.isActive('image')) {
+    // a selected image has no text to replace, link the image itself
+    editor.value.chain().focus().setLink(attrs).run();
+  } else if (hasSelection) {
     // apply the link to the current selection, replacing its text if the user
     // edited the Link Text field
     const selectedText = editor.value.state.doc.textBetween(from, to, ' ');

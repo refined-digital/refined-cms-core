@@ -102,6 +102,8 @@
         </div>
       </section>
 
+      <rd-pane-resizer v-if="record"></rd-pane-resizer>
+
       <section class="pages-workspace__preview">
         <iframe
           v-if="record && !record.isNew"
