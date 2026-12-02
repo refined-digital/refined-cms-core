@@ -2,6 +2,7 @@
 
 namespace RefinedDigital\CMS\Modules\Core\Helpers;
 
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -267,7 +268,7 @@ class RefinedImage
             return $this->getOriginalImageUrl();
         }
 
-        $fileExists = Storage::disk($this->disk)->exists($fileNameAndDirectory);
+        $fileExists = $this->derivativeExists($fileNameAndDirectory);
 
         // only create if we are forcing, or the file doesn't already exist
         if (! $fileExists || $this->force) {
@@ -687,6 +688,28 @@ class RefinedImage
     private function getOriginalImageUrl()
     {
         return Storage::disk($this->disk)->url($this->originalFile);
+    }
+
+    /**
+     * Whether a generated file is already on the disk. On s3 each check is a
+     * network round trip (~0.3s), paid for every variant on every request, so a
+     * hit is cached. A miss never is, so a missing file is always regenerated.
+     */
+    private function derivativeExists(string $path): bool
+    {
+        $key = $this->getCacheKey($path.'-'.$this->file->updated_at?->timestamp).'-exists';
+
+        if (Cache::get($key)) {
+            return true;
+        }
+
+        $exists = Storage::disk($this->disk)->exists($path);
+
+        if ($exists) {
+            Cache::put($key, true, $this->cacheSecondsHigh);
+        }
+
+        return $exists;
     }
 
     private function getCacheKey($name = '')
