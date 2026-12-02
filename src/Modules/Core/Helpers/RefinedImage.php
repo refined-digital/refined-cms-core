@@ -693,7 +693,10 @@ class RefinedImage
     /**
      * Whether a generated file is already on the disk. On s3 each check is a
      * network round trip (~0.3s), paid for every variant on every request, so a
-     * hit is cached. A miss never is, so a missing file is always regenerated.
+     * hit is cached for good: the key carries the file name and the media row's
+     * updated_at, so a rename or re-upload gets a new key. A timed expiry made
+     * every image recheck at once and timed out pages with many images. A miss
+     * is never cached, so a missing file is always regenerated.
      */
     private function derivativeExists(string $path): bool
     {
@@ -706,7 +709,7 @@ class RefinedImage
         $exists = Storage::disk($this->disk)->exists($path);
 
         if ($exists) {
-            Cache::put($key, true, $this->cacheSecondsHigh);
+            Cache::forever($key, true);
         }
 
         return $exists;
