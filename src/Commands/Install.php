@@ -812,19 +812,19 @@ class Install extends Command
 
         // ponytail: the app only ever gets these packages, so replace wholesale
         $contents->devDependencies = (object) [
-            'concurrently' => '^10.0.5',
-            'glob' => '^13.0.6',
-            'laravel-vite-plugin' => '3.2.0',
-            'postcss-discard-comments' => '^8.0.4',
-            'postcss-nested' => '^8.0.1',
-            'postcss-preset-env' => '^11.4.0',
-            'prettier' => '^3.9.6',
-            'vite' => '^8.2.1',
+            'concurrently' => '^10.1.0',
+            'glob' => '^15.0.0',
+            'laravel-vite-plugin' => '3.2.1',
+            'postcss-discard-comments' => '^9.0.8',
+            'postcss-nested' => '^9.0.1',
+            'postcss-preset-env' => '^11.6.3',
+            'prettier' => '^3.10.2',
+            'vite' => '^8.4.1',
         ];
 
         $contents->dependencies = (object) [
-            '@fancyapps/ui' => '^6.1.14',
-            'swiper' => '^14.1.0',
+            '@fancyapps/ui' => '^6.1.15',
+            'swiper' => '^14.5.0',
         ];
 
         // a leftover husky prepare script would fail every npm install now husky is gone
