@@ -49,8 +49,8 @@ return [
     'page_settings' => [],
 
     'page_cache' => [
-        // opt in per site: needs the .htaccess rules from refinedCMS:install-page-cache
-        'enabled' => env('PAGE_CACHE', false),
+        // on by default outside local dev; pages are only written once refinedCMS:install-page-cache has added the .htaccess rules
+        'enabled' => env('PAGE_CACHE', env('APP_ENV') !== 'local'),
         // laravel schedule frequency method for the clear + re-warm, null to disable
         'refresh' => env('PAGE_CACHE_REFRESH', 'hourly'),
         // path prefixes never cached, e.g. 'account'

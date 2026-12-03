@@ -51,7 +51,7 @@ APACHE;
         }
 
         $this->newLine();
-        $this->warn('Set PAGE_CACHE=true in .env to turn the page cache on.');
+        $this->warn('The page cache is on by default outside APP_ENV=local. Set PAGE_CACHE=false in .env to turn it off.');
         $this->warn('Cron must run `php artisan schedule:run` every minute for the scheduled clear + re-warm.');
 
         return self::SUCCESS;

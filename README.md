@@ -349,7 +349,8 @@ There is no `video.disk` key — video storage always follows `pages.image.disk`
 
 Anonymous page views can be served by Apache straight from static html files in
 `public/page-cache`, without touching PHP. PHP writes each file the first time
-the page is viewed. Apache only, off by default.
+the page is viewed. Apache only. On by default outside `APP_ENV=local`, but
+nothing is written until the site's `.htaccess` has the rules below.
 
 ### Enabling
 
@@ -358,7 +359,8 @@ the page is viewed. Apache only, off by default.
    your https/www redirects still run first) and ignores `public/page-cache` in
    `.gitignore`. It is safe to run again, and it replaces the rules older
    installers wrote.
-2. Set `PAGE_CACHE=true` in `.env`.
+2. That's it: `PAGE_CACHE` defaults to on (off when `APP_ENV=local`). Set
+   `PAGE_CACHE=false` in `.env` to turn it off for a site.
 3. Make sure cron runs `php artisan schedule:run` every minute. The cache is
    cleared and re-warmed `hourly` by default (`PAGE_CACHE_REFRESH`, any Laravel
    schedule frequency method, or empty to disable).
@@ -390,8 +392,10 @@ Apache skips the cache when either cookie is present:
 ### Clearing
 
 The whole cache is cleared when a model using `ClearResponseCacheTrait` is
-saved, deleted or restored, and after every non-GET request in the admin. Clear
-it by hand with `php artisan page-cache:clear`.
+saved, deleted or restored, after every non-GET request in the admin, and when
+`php artisan view:clear` or `optimize:clear` runs, which the deploy script
+already does, so every release starts with an empty cache. Clear it by hand
+with `php artisan page-cache:clear`.
 
 `php artisan refinedCMS:page-cache-warm [--clear]` requests every url in
 `sitemap.xml` over HTTP (so the files are owned by the web server user) and

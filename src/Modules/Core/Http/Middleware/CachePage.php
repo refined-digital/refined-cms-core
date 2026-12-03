@@ -47,6 +47,7 @@ class CachePage extends CacheResponse
     protected function shouldCache(Request $request, Response $response)
     {
         if (! config('pages.page_cache.enabled')
+            || ! self::rulesInstalled()
             || ! $request->isMethod('GET')
             || $response->getStatusCode() !== 200
             || $request->getQueryString()
@@ -72,5 +73,16 @@ class CachePage extends CacheResponse
         }
 
         return true;
+    }
+
+    /**
+     * Whether the site's .htaccess serves the cache. Without the rules nothing would
+     * ever read the files, so a site that never ran the installer writes none.
+     *
+     * @return bool
+     */
+    public static function rulesInstalled(): bool
+    {
+        return once(fn () => str_contains((string) @file_get_contents(public_path('.htaccess')), '# BEGIN refined page cache'));
     }
 }

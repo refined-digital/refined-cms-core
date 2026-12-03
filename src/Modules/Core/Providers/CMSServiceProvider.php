@@ -47,6 +47,7 @@ use Illuminate\Support\Facades\Event;
 use RefinedDigital\CMS\Commands\InstallPageCache;
 use RefinedDigital\CMS\Commands\WarmPageCache;
 use RefinedDigital\CMS\Modules\Core\Classes\PageCache;
+use RefinedDigital\CMS\Modules\Core\Http\Middleware\CachePage;
 use RefinedDigital\CMS\Modules\Core\Http\Middleware\FlashCookie;
 use Silber\PageCache\Cache;
 use Validator;
@@ -176,7 +177,7 @@ class CMSServiceProvider extends ServiceProvider
 
             $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
                 $frequency = config('pages.page_cache.refresh');
-                if ($frequency) {
+                if ($frequency && CachePage::rulesInstalled()) {
                     $schedule->command('refinedCMS:page-cache-warm --clear')->{$frequency}()->withoutOverlapping();
                 }
             });
