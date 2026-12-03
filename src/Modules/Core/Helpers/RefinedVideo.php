@@ -17,7 +17,7 @@ class RefinedVideo
     {
         $this->disk = config('pages.video.disk', config('pages.image.disk'));
 
-        $file = Media::find($file);
+        $file = Media::findOnce($file);
 
         if (is_a($file, Media::class)) {
             $this->file = $file;

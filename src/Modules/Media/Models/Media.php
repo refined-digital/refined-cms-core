@@ -87,6 +87,9 @@ class Media extends CoreModel implements Sortable {
                 $media->renameStoredFiles($original, $media->file);
             }
         });
+
+        // findOnce() memoises per request, so a save must not leave a stale copy for the rest of it
+        static::saved(fn () => \Illuminate\Support\Once::flush());
     }
 
     /**
@@ -274,12 +277,22 @@ class Media extends CoreModel implements Sortable {
     }
 
     /**
-     * Drops the per-file caches, which all key off the path and so go stale the
-     * moment the file is renamed.
+     * Looks a media row up once per request, as one page renders the same
+     * image many times and each render would otherwise hit the database.
+     * The instance is shared, so callers must treat it as read only.
+     */
+    public static function findOnce($id)
+    {
+        return once(fn () => static::find($id));
+    }
+
+    /**
+     * Drops the per-file caches (size and existence), which key off the media
+     * id and so go stale the moment the file is renamed.
      */
     public function forgetFileCache(): void
     {
-        foreach (['path', 'url', 'extension', 'file-size', 'exitst'] as $key) {
+        foreach (['file-size', 'exitst'] as $key) {
             Cache::forget('media-file-'.$this->id.'-'.$key);
         }
     }
@@ -323,11 +336,7 @@ class Media extends CoreModel implements Sortable {
     }
 
     public function getExtensionAttribute() {
-        return Cache::flexible(
-            'media-file-'.$this->id.'-extension',
-            [$this->cacheSecondsLow, $this->cacheSecondsHigh],
-            fn () => pathinfo($this->getFilePath(), PATHINFO_EXTENSION))
-        ;
+        return pathinfo($this->getFilePath(), PATHINFO_EXTENSION);
     }
 
     public function getFileWithDirectory(string $name = '')
@@ -341,20 +350,12 @@ class Media extends CoreModel implements Sortable {
 
     private function getFilePath()
     {
-        return Cache::flexible(
-            'media-file-'.$this->id.'-path',
-            [$this->cacheSecondsLow, $this->cacheSecondsHigh],
-            fn () => Storage::disk($this->getDisk())->path($this->getFileWithDirectory()))
-        ;
+        return Storage::disk($this->getDisk())->path($this->getFileWithDirectory());
     }
 
     private function getFileUrl()
     {
-        return Cache::flexible(
-            'media-file-'.$this->id.'-url',
-            [$this->cacheSecondsLow, $this->cacheSecondsHigh],
-            fn () => Storage::disk($this->getDisk())->url($this->getFileWithDirectory()))
-        ;
+        return Storage::disk($this->getDisk())->url($this->getFileWithDirectory());
     }
 
     private function getDisk()

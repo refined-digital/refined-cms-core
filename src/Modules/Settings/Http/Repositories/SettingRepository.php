@@ -11,7 +11,6 @@ use Str;
 class SettingRepository extends CoreRepository
 {
     protected $settingModel = null;
-    protected $cacheSeconds = 60;
 
     public function __construct()
     {
@@ -23,18 +22,9 @@ class SettingRepository extends CoreRepository
         // get all the data based on the model
         if ($this->settingModel) {
 
-            $queryBuilder = fn() => $this->model::whereModel($this->settingModel)
+            $items = $this->model::whereModel($this->settingModel)
                 ->orderBy('position')
                 ->get();
-
-            $cacheKey = \Str::slug('settings-all-'.$this->settingModel);
-            $items = \Cache::remember($cacheKey, $this->cacheSeconds, $queryBuilder);
-
-            // If incomplete object, clear cache and re-fetch
-            if (!$items || !is_countable($items)) {
-                \Cache::forget($cacheKey);
-                $items = $queryBuilder();
-            }
 
             $data = collect();
 
@@ -61,59 +51,67 @@ class SettingRepository extends CoreRepository
 
     public function get($model)
     {
-        $queryBuilder = fn() => $this->model::whereModel($model)
-            ->orderBy('position', 'asc')
-            ->get();
+        // decode per call so a caller mutating the result can't leak into the memoised copy
+        return json_decode(self::getSettingsJson($this->model, $model));
+    }
 
-        $cacheKey = \Str::slug('settings-'.$model);
-        $items = \Cache::remember($cacheKey, $this->cacheSeconds, $queryBuilder);
+    /**
+     * Build the settings for a model as JSON, memoised for the current request
+     *
+     * static so once() keys on class + used vars, as settings() makes a new instance each call
+     *
+     * @param string $settingClass
+     * @param string $model
+     * @return string
+     */
+    private static function getSettingsJson($settingClass, $model)
+    {
+        return once(function () use ($settingClass, $model) {
+            $items = $settingClass::whereModel($model)
+                ->orderBy('position', 'asc')
+                ->get();
 
-        // If incomplete object, clear cache and re-fetch
-        if (!$items || !is_countable($items)) {
-            \Cache::forget($cacheKey);
-            $items = $queryBuilder();
-        }
+            $types = self::getContentTypeNames();
 
-        $typeData = PageContentType::all();
-        $types = [];
-        if ($typeData && $typeData->count()) {
-            foreach($typeData as $td) {
-                $types[$td->id] = $td->name;
-            }
-        }
+            $data = [];
 
-        $data = [];
+            $media = [];
+            $mediaKeys = [];
 
-        $media = [];
-        $mediaKeys = [];
+            if ($items && $items->count()) {
+                foreach ($items as $item) {
+                    $type = $types[$item->value->page_content_type_id] ?? null;
+                    $key = Str::slug($item->name, '_');
 
-        if ($items && $items->count()) {
-            foreach ($items as $item) {
-                $type = $types[$item->value->page_content_type_id] ?? null;
-                $key = Str::slug($item->name, '_');
+                    if (($item->value->page_content_type_id == PageContentTypeEnum::IMAGE->value || $item->value->page_content_type_id == PageContentTypeEnum::FILE->value)){
+                        $media[] = $item->value->content;
+                        $mediaKeys[] = $key;
+                    }
 
-                if (($item->value->page_content_type_id == PageContentTypeEnum::IMAGE->value || $item->value->page_content_type_id == PageContentTypeEnum::FILE->value)){
-                    $media[] = $item->value->content;
-                    $mediaKeys[] = $key;
+                    $d = new \stdClass();
+                    $d->name = $item->name;
+                    $d->position = (int) $item->position;
+                    $d->note = $item->value->note;
+                    $d->value = $item->value->content;
+                    $d->options = $item->value->options ?? [];
+                    $d->type = $type;
+
+                    $data[$key] = $d;
                 }
-
-                $d = new \stdClass();
-                $d->name = $item->name;
-                $d->position = (int) $item->position;
-                $d->note = $item->value->note;
-                $d->value = $item->value->content;
-                $d->options = $item->value->options ?? [];
-                $d->type = $type;
-
-                $data[$key] = $d;
             }
-        }
 
-        $data = $this->attachMedia($data, $media, $mediaKeys);
+            return json_encode(self::attachMedia($data, $media, $mediaKeys));
+        });
+    }
 
-        $data = json_decode(json_encode($data));
-
-        return $data;
+    /**
+     * Get the page content type names keyed by id, memoised for the current request
+     *
+     * @return array
+     */
+    private static function getContentTypeNames()
+    {
+        return once(fn () => PageContentType::pluck('name', 'id')->all());
     }
 
     public function getKeyValue($model)
@@ -142,10 +140,6 @@ class SettingRepository extends CoreRepository
         $this->model::whereModel($model)
             ->delete();
 
-        // clear the cache
-        \Cache::forget('settings-'.$model);
-        \Cache::forget('settings-all-'.$model);
-
         // now add in the content
         $data = $request->all();
         if (is_array($data) && sizeof($data)) {
@@ -169,6 +163,9 @@ class SettingRepository extends CoreRepository
                 $this->store($createData);
             }
         }
+
+        // drop memoised settings so a later get() in this request sees the new values
+        \Illuminate\Support\Once::flush();
     }
 
 
@@ -247,7 +244,7 @@ class SettingRepository extends CoreRepository
         return null;
     }
 
-    private function attachMedia($data, $media, $mediaKeys)
+    private static function attachMedia($data, $media, $mediaKeys)
     {
         if (sizeof($media)) {
             // grab all the media by the ids, this is to add back into the data

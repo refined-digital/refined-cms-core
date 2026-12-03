@@ -105,12 +105,35 @@ class Pages {
 
     public function find($pageId)
     {
-        return Page::find($pageId);
+        return self::findOnce($pageId);
     }
 
     public function getPageLink($pageId)
     {
-        return Page::find($pageId)->meta->uri;
+        return self::pageLinkOnce($pageId);
+    }
+
+    /**
+     * Request-memoised Page::find(). static because pages() hands out a fresh
+     * instance each call and once() keys instance methods on the object.
+     *
+     * @param mixed $pageId
+     * @return Page|null
+     */
+    private static function findOnce($pageId)
+    {
+        return once(fn () => Page::find($pageId));
+    }
+
+    /**
+     * Request-memoised page uri lookup, see findOnce() for why it is static.
+     *
+     * @param mixed $pageId
+     * @return string
+     */
+    private static function pageLinkOnce($pageId)
+    {
+        return once(fn () => Page::with('meta')->find($pageId)->meta->uri);
     }
 
     public function getPageListing()

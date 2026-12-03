@@ -79,8 +79,7 @@ class RefinedImage
     {
         $this->disk = config('pages.image.disk');
 
-        // go and get the file from the DB
-        $file = Media::find($file);
+        $file = Media::findOnce($file);
 
         if (isset($file->id)) {
             $this->file = $file;
@@ -704,10 +703,16 @@ class RefinedImage
      * hit is cached for good: the key carries the file name and the media row's
      * updated_at, so a rename or re-upload gets a new key. A timed expiry made
      * every image recheck at once and timed out pages with many images. A miss
-     * is never cached, so a missing file is always regenerated.
+     * is never cached, so a missing file is always regenerated. A local disk
+     * skips the cache: file_exists is cheaper than a cache read, which on the
+     * database store is a query per variant.
      */
     private function derivativeExists(string $path): bool
     {
+        if (config("filesystems.disks.{$this->disk}.driver") === 'local') {
+            return Storage::disk($this->disk)->exists($path);
+        }
+
         $key = $this->getCacheKey($path.'-'.$this->file->updated_at?->timestamp).'-exists';
 
         if (Cache::get($key)) {

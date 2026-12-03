@@ -24,6 +24,10 @@ trait HasContentBlocks
                 ->whereContentableId($model->id)
                 ->delete();
 
+            // the memoised blocks are stale once the rows are rewritten
+            $model->contentBlockNames = null;
+            $model->renderedContent = null;
+
             // now loop over the data and create the content
             $content = request()->input($key);
 
@@ -124,6 +128,14 @@ trait HasContentBlocks
      */
     protected $renderedContent = null;
 
+    /**
+     * Block names for this request, read several times per render via the
+     * content_blocks and has_banner appends.
+     *
+     * @var array|null
+     */
+    protected $contentBlockNames = null;
+
     protected function initializeHasContentBlocks(): void
     {
         $this->addToAppends([
@@ -140,7 +152,7 @@ trait HasContentBlocks
 
     public function getContentBlocksAttribute(): array
     {
-        return Content::select(['content_class'])
+        return $this->contentBlockNames ??= Content::select(['content_class'])
             ->whereContentableId($this->id)
             ->whereContentableType(self::class)
             ->get()

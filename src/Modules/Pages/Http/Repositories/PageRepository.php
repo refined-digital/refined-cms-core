@@ -483,30 +483,11 @@ class PageRepository extends CoreRepository
     public function getPagesForMenu($holder, $parent = 0, $maxDepth = 10, $level = 1, $parentUrl = '', $skip = 0, $limit = 0)
     {
         $data = [];
-        $pages = Page::with(['meta', 'meta.template'])
-            ->whereActive(1)
-            ->whereHideFromMenu(0)
-            ->wherePageHolderId($holder)
-            ->whereParentId($parent);
-
-        if ($skip) {
-            $pages = $pages->skip($skip);
-        }
-
-        if ($limit) {
-            $pages = $pages->limit($limit);
-        }
-
-        $queryBuilder = fn() => $pages->order()->get();
-
-        $cacheKey = 'pages-get-for-menu-'.$holder.'-'.$parent;
-        $pages = \Cache::remember($cacheKey, 10, $queryBuilder);
-
-        // If incomplete object, clear cache and re-fetch
-        if (!$pages || !is_countable($pages)) {
-            \Cache::forget($cacheKey);
-            $pages = $queryBuilder();
-        }
+        // only the top-level call receives skip/limit, recursion passes 0 so this is a no-op there
+        $pages = self::menuPagesByParent($holder)
+            ->get($parent, collect())
+            ->slice($skip, $limit ?: null)
+            ->values();
 
         $total = $pages ? $pages->count() : 0;
 
@@ -524,6 +505,8 @@ class PageRepository extends CoreRepository
             $base = rtrim(help()->config('app.url'), '/') . '/';
 
             foreach ($pages as $page) {
+                // models are shared via the memoised load, so mutate a copy
+                $page = clone $page;
                 $i++;
                 if ($parent == 0) {
                     $parentUrl = '';
@@ -589,6 +572,27 @@ class PageRepository extends CoreRepository
         }
 
         return $data;
+    }
+
+    /**
+     * Load every active, non-hidden page for a holder once per request, grouped by parent id.
+     *
+     * Static so once() memoises per holder rather than per repository instance.
+     *
+     * @param int $holder
+     * @return \Illuminate\Support\Collection
+     */
+    private static function menuPagesByParent($holder)
+    {
+        return once(function () use ($holder) {
+            return Page::with(['meta', 'meta.template'])
+                ->whereActive(1)
+                ->whereHideFromMenu(0)
+                ->wherePageHolderId($holder)
+                ->order()
+                ->get()
+                ->groupBy('parent_id');
+        });
     }
 
     public function setAsPage($type)
