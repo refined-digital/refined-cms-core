@@ -47,4 +47,13 @@ return [
 
     // used to add settings to each page
     'page_settings' => [],
+
+    'page_cache' => [
+        // opt in per site: needs the .htaccess rules from refinedCMS:install-page-cache
+        'enabled' => env('PAGE_CACHE', false),
+        // laravel schedule frequency method for the clear + re-warm, null to disable
+        'refresh' => env('PAGE_CACHE_REFRESH', 'hourly'),
+        // path prefixes never cached, e.g. 'account'
+        'exclude' => [],
+    ],
 ];

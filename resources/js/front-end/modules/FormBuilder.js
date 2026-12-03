@@ -52,27 +52,21 @@ class ApiClient {
   async request(url, options = {}) {
     this.errors = [];
 
+    // cached pages ship empty _token inputs, so laravel falls back to this header
+    const csrfToken = this.getToken();
+    const tokenHeader = csrfToken ? { 'X-XSRF-TOKEN': csrfToken } : {};
+
     const config = {
       method: options.method || 'GET',
-      headers: { ...this.defaultHeaders, ...options.headers },
+      headers: { ...this.defaultHeaders, ...tokenHeader, ...options.headers },
       credentials: 'include',
       body: options.body ?? undefined,
     };
     let response = await fetch(url, config);
 
     if (response.status === 419 && !options.isRetryRequest) {
+      // the retry picks up the fresh XSRF-TOKEN cookie above
       await this.refreshToken();
-
-      // Ensure the CSRF token is included in subsequent requests
-      const csrfToken = this.getToken();
-
-      if (csrfToken) {
-        if (!options.headers) {
-          options.headers = {};
-        }
-
-        options.headers['X-XSRF-TOKEN'] = decodeURIComponent(csrfToken);
-      }
 
       options.isRetryRequest = true;
 

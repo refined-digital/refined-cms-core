@@ -5,6 +5,8 @@ use RefinedDigital\CMS\Modules\Core\Aggregates\RouteAggregate;
 use RefinedDigital\CMS\Modules\Core\Aggregates\CustomModuleRouteAggregate;
 use RefinedDigital\CMS\Modules\Core\Aggregates\PublicRouteAggregate;
 use RefinedDigital\CMS\Modules\Core\Aggregates\FrontEndPublicRouteAggregate;
+use RefinedDigital\CMS\Modules\Core\Http\Middleware\CachePage;
+use RefinedDigital\CMS\Modules\Core\Http\Middleware\ClearPageCache;
 use Stancl\Tenancy\Middleware\InitializeTenancyByDomain;
 use Stancl\Tenancy\Middleware\InitializeTenancyByPath;
 use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
@@ -17,7 +19,8 @@ $adminMiddleware = [
     'web',
     'auth',
     'userLevel',
-    'admin'
+    'admin',
+    ClearPageCache::class,
 ];
 
 if (help()->isMultiTenancy()) {
@@ -136,6 +139,6 @@ Route::middleware($baseMiddleware)
     ->namespace('RefinedDigital\CMS\Modules\Pages\Http\Controllers')
     ->group(function() {
         // the catch all
-        Route::fallback('PageController@render');
+        Route::fallback('PageController@render')->middleware(CachePage::class);
     })
 ;

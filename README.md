@@ -344,3 +344,63 @@ full-resolution video should raise `maxWidth` and run
 `refinedCMS:reprocess-videos` to re-encode existing uploads at the new width.
 
 There is no `video.disk` key — video storage always follows `pages.image.disk`.
+
+## Page cache
+
+Anonymous page views can be served by Apache straight from static html files in
+`public/page-cache`, without touching PHP. PHP writes each file the first time
+the page is viewed. Apache only, off by default.
+
+### Enabling
+
+1. `php artisan refinedCMS:install-page-cache` adds the rewrite rules to
+   `public/.htaccess` (just before `# Send Requests To Front Controller...`, so
+   your https/www redirects still run first) and ignores `public/page-cache` in
+   `.gitignore`. It is safe to run again, and it replaces the rules older
+   installers wrote.
+2. Set `PAGE_CACHE=true` in `.env`.
+3. Make sure cron runs `php artisan schedule:run` every minute. The cache is
+   cleared and re-warmed `hourly` by default (`PAGE_CACHE_REFRESH`, any Laravel
+   schedule frequency method, or empty to disable).
+
+A cache hit carries an `X-Page-Cache: HIT` response header.
+
+### What is cached
+
+Only front-end pages served by the catch-all page route, and only when the
+request is a GET with no query string, the visitor is not logged in, no flashed
+data or validation errors are being shown, the response is a 200 `text/html`,
+and the path doesn't start with `refined`, `api` or one of the prefixes in
+`pages.page_cache.exclude` (e.g. `'account'`). Module routes, JSON, sitemap.xml
+and anything with a query string always go through PHP.
+
+The stored copy has the CSRF token stripped (`_token` inputs and the
+`csrf-token` meta tag are empty) and ends with a `<!-- page cache {date} -->`
+comment. The visitor who triggered the write gets the normal page.
+
+### Bypass cookies
+
+Apache skips the cache when either cookie is present:
+
+- `refined_admin` is set on login (30 days) and removed on logout.
+- `refined_flash` is set for 1 minute when a request flashes data or errors for
+  the next one, so e.g. a non-JS form's redirect back with a message renders
+  through PHP.
+
+### Clearing
+
+The whole cache is cleared when a model using `ClearResponseCacheTrait` is
+saved, deleted or restored, and after every non-GET request in the admin. Clear
+it by hand with `php artisan page-cache:clear`.
+
+`php artisan refinedCMS:page-cache-warm [--clear]` requests every url in
+`sitemap.xml` over HTTP (so the files are owned by the web server user) and
+prints how many were cached.
+
+### Forms and JS on cached pages
+
+The form builder sends the `XSRF-TOKEN` cookie as an `X-XSRF-TOKEN` header, so
+its forms work on cached pages. Any other front-end JS that POSTs from a page
+must not rely on the `csrf-token` meta tag or a `_token` input: request
+`/sanctum/csrf-cookie` first, after which axios sends `X-XSRF-TOKEN`
+automatically.

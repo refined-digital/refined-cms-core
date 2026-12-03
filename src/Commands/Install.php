@@ -892,36 +892,7 @@ class Install extends Command
 
     protected function setCache()
     {
-        $this->output->writeln('<info>Updating gitignore to ignore cache</info>');
-
-        $content = "\npublic/page-cache\n";
-        $ignore = file_get_contents(base_path('.gitignore'));
-        file_put_contents(base_path('.gitignore'), $ignore . $content);
-
-        $this->output->writeln('<info>Writing to .htaccess</info>');
-
-        $contents = file_get_contents(public_path('.htaccess'));
-        $search = [
-            'RewriteEngine On',
-            '# Send Requests To Front Controller...',
-        ];
-
-        $replace = [
-            "RewriteEngine On
-
-RedirectMatch 404 ^/page-cache",
-            "RewriteCond %{REQUEST_URI} ^/?$
-    RewriteCond %{DOCUMENT_ROOT}/page-cache/pc__index__pc.html -f
-    RewriteRule .? page-cache/pc__index__pc.html [L]
-    RewriteCond %{DOCUMENT_ROOT}/page-cache%{REQUEST_URI}.html -f
-    RewriteRule . page-cache%{REQUEST_URI}.html [L]
-
-    # Send Requests To Front Controller...",
-        ];
-
-
-        file_put_contents(public_path('.htaccess'), str_replace($search, $replace, $contents));
-
+        InstallPageCache::apply($this);
     }
 
     protected function setupMailgun()

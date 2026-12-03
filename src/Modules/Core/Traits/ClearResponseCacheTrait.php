@@ -6,18 +6,19 @@ use Silber\PageCache\Cache;
 
 trait ClearResponseCacheTrait
 {
+    /**
+     * Clear the page cache whenever the model is written.
+     *
+     * @return void
+     */
     public static function bootClearResponseCacheTrait()
     {
-        self::created(function () {
-            $cache = app(Cache::class)->clear();
-        });
+        // a no-op when the cache folder doesn't exist
+        $clear = fn () => app(Cache::class)->clear();
 
-        self::updated(function () {
-            $cache = app(Cache::class)->clear();
-        });
-
-        self::deleted(function () {
-            $cache = app(Cache::class)->clear();
-        });
+        // saved, not updated: a page save that only changes content blocks leaves the page clean
+        static::saved($clear);
+        static::deleted($clear);
+        static::registerModelEvent('restored', $clear);
     }
 }

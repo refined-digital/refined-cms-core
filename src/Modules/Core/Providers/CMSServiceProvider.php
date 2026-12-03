@@ -37,8 +37,19 @@ use RefinedDigital\CMS\Modules\Core\Aggregates\RouteAggregate;
 use RefinedDigital\CMS\Modules\Core\Aggregates\ModuleAggregate;
 use RefinedDigital\CMS\Modules\Core\Routing\CustomUrlGenerator;
 
+use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\Logout;
+use Illuminate\Console\Events\CommandFinished;
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Support\Facades\Cookie;
+use Illuminate\Support\Facades\Event;
+use RefinedDigital\CMS\Commands\InstallPageCache;
+use RefinedDigital\CMS\Commands\WarmPageCache;
+use RefinedDigital\CMS\Modules\Core\Classes\PageCache;
+use RefinedDigital\CMS\Modules\Core\Http\Middleware\FlashCookie;
+use Silber\PageCache\Cache;
 use Validator;
-use Silber\PageCache\Middleware\CacheResponse;
 
 
 class CMSServiceProvider extends ServiceProvider
@@ -111,6 +122,8 @@ class CMSServiceProvider extends ServiceProvider
                 CreateContentBlock::class,
                 ConvertFormSchema::class,
                 ReprocessVideos::class,
+                InstallPageCache::class,
+                WarmPageCache::class,
             ]);
 
             $publicPathDir = explode('/', public_path());
@@ -148,6 +161,33 @@ class CMSServiceProvider extends ServiceProvider
         // register the custom middleware
         $router->aliasMiddleware('userLevel', UserLevel::class);
         $router->aliasMiddleware('admin', Admin::class);
+
+        // bound in boot, not register, so it wins over silber's own provider whatever the load order
+        $this->app->singleton(Cache::class, fn ($app) => (new PageCache($app->make('files')))->setContainer($app));
+
+        if (config('pages.page_cache.enabled')) {
+            // apache only checks these cookies exist, so they don't need encrypting
+            EncryptCookies::except(['refined_admin', 'refined_flash']);
+
+            Event::listen(Login::class, fn () => Cookie::queue('refined_admin', '1', 60 * 24 * 30));
+            Event::listen(Logout::class, fn () => Cookie::queue(Cookie::forget('refined_admin')));
+
+            $router->pushMiddlewareToGroup('web', FlashCookie::class);
+
+            $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
+                $frequency = config('pages.page_cache.refresh');
+                if ($frequency) {
+                    $schedule->command('refinedCMS:page-cache-warm --clear')->{$frequency}()->withoutOverlapping();
+                }
+            });
+        }
+
+        // cached pages are rendered views pointing at hashed build assets, and every deploy already runs view:clear
+        Event::listen(CommandFinished::class, function (CommandFinished $event) {
+            if (in_array($event->command, ['view:clear', 'optimize:clear'])) {
+                app(Cache::class)->clear();
+            }
+        });
 
         // add the custom blade directives
         \Blade::directive('svg', function($expression) {

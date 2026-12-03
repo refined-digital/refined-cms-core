@@ -15,4 +15,13 @@ class EmailSubmission extends CoreModel
     protected $casts = [
         'data' => 'object'
     ];
+
+    /**
+     * Submissions never change a page, so a visitor posting a form must not wipe the page cache.
+     *
+     * @return void
+     */
+    public static function bootClearResponseCacheTrait()
+    {
+    }
 }
