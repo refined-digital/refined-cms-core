@@ -389,6 +389,14 @@ class RefinedImage
             }
 
         } catch (\Throwable $error) {
+            // a url is used as an src, so fall back to the original file rather than the error text,
+            // e.g. an avif when the server's image driver can't decode it
+            if ($this->returnType === 'string' && $this->originalFile) {
+                report($error);
+
+                return $this->getOriginalImageUrl();
+            }
+
             return $error->getMessage();
         }
     }
