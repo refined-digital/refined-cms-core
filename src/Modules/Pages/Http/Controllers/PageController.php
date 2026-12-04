@@ -50,6 +50,29 @@ class PageController extends CoreController
     }
 
     /**
+     * Pages are added in the page tree on the index, the generic create form
+     * can't render a page.
+     *
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function create()
+    {
+        return redirect()->route('refined.pages.index');
+    }
+
+    /**
+     * Pages are edited in the page tree on the index, the generic edit form
+     * can't render a page.
+     *
+     * @param  mixed  $item
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function edit($item)
+    {
+        return redirect()->route('refined.pages.index');
+    }
+
+    /**
      * Store the specified resource in storage.
      *
      * @param  \Illuminate\Http\Request  $request
