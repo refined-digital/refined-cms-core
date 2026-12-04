@@ -5,7 +5,12 @@ namespace RefinedDigital\CMS\Modules\Core\Helpers;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
-use Symfony\Component\HttpKernel\Exception\HttpException;
+use Illuminate\Auth\AuthenticationException;
+use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Throwable;
 
 class ErrorViews
 {
@@ -13,23 +18,55 @@ class ErrorViews
     protected string $adminViewPath = 'core::errors.admin';
 
     public function register(Exceptions $exceptions) {
-        $exceptions
-            ->render(function(HttpException $exception, $request) {
-                return $this->render($exception, $request);
-            });
-        ;
+        $exceptions->render(fn (Throwable $exception, $request) => $this->render($exception, $request));
     }
 
-    public function render($exception, Request $request)
+    /**
+     * Renders any error inside the site's page shell (or the admin's, for a signed in user).
+     * Returns null to hand the error back to laravel: json requests, validation and auth
+     * redirects, debug mode for real exceptions, or when the shell itself can't render.
+     */
+    public function render(Throwable $exception, Request $request)
     {
-        $statusCode = $exception->getStatusCode();
+        if ($request->is('api/*') || $request->expectsJson()) {
+            return null;
+        }
+
+        if ($exception instanceof HttpExceptionInterface) {
+            $statusCode = $exception->getStatusCode();
+        } elseif (config('app.debug')
+            || $exception instanceof ValidationException
+            || $exception instanceof AuthenticationException
+            || $exception instanceof HttpResponseException
+        ) {
+            return null;
+        } else {
+            $statusCode = 500;
+        }
+
         $view = $this->findView($request, $statusCode);
-        if (!$request->is('api/*') && view()->exists($view)) {
-            return response()->view($view, ['exception' => $exception], $statusCode);
+        if (!view()->exists($view)) {
+            $view = $this->findView($request, 'error');
+        }
+
+        try {
+            return response()->view($view, [
+                'exception' => $exception,
+                'statusCode' => $statusCode,
+                'title' => Response::$statusTexts[$statusCode] ?? 'Error',
+                'message' => $statusCode >= 500
+                    ? 'Whoops, looks like something went wrong.'
+                    : 'Sorry, that request could not be completed.',
+            ], $statusCode, $exception instanceof HttpExceptionInterface ? $exception->getHeaders() : []);
+        } catch (Throwable $renderError) {
+            // e.g. the database is down and the shell needs it: laravel's plain page is better than nothing
+            report($renderError);
+
+            return null;
         }
     }
 
-    public function findView(Request $request, int $statusCode): string
+    public function findView(Request $request, int|string $statusCode): string
     {
         // the admin layout needs a signed in user, so guests get the site's own error page
         $path = $request->is('refined/*') && auth()->check() ? $this->adminViewPath : $this->publicViewPath;

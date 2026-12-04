@@ -50,7 +50,6 @@ use RefinedDigital\CMS\Modules\Core\Classes\PageCache;
 use RefinedDigital\CMS\Modules\Core\Http\Middleware\CachePage;
 use RefinedDigital\CMS\Modules\Core\Http\Middleware\FlashCookie;
 use Silber\PageCache\Cache;
-use Symfony\Component\HttpKernel\Exception\HttpException;
 use Validator;
 
 
@@ -184,10 +183,10 @@ class CMSServiceProvider extends ServiceProvider
             });
         }
 
-        // themed error pages for every site, without needing refinedErrorHandler()->register() in bootstrap/app.php
+        // every error in the site's page shell, without needing refinedErrorHandler()->register() in bootstrap/app.php
         $this->callAfterResolving(ExceptionHandler::class, function ($handler) {
             if (method_exists($handler, 'renderable')) {
-                $handler->renderable(fn (HttpException $exception, $request) => refinedErrorHandler()->render($exception, $request));
+                $handler->renderable(fn (\Throwable $exception, $request) => refinedErrorHandler()->render($exception, $request));
             }
         });
 
