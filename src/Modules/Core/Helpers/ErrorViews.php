@@ -31,7 +31,8 @@ class ErrorViews
 
     public function findView(Request $request, int $statusCode): string
     {
-        $path = $request->is('refined/*') ? $this->adminViewPath : $this->publicViewPath;
+        // the admin layout needs a signed in user, so guests get the site's own error page
+        $path = $request->is('refined/*') && auth()->check() ? $this->adminViewPath : $this->publicViewPath;
 
         return $path.'.'.$statusCode;
     }
