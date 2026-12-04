@@ -9,7 +9,8 @@ use RefinedDigital\CMS\Modules\Pages\Aggregates\PageAggregate;
 use RefinedDigital\CMS\Modules\Pages\Models\Page;
 use RefinedDigital\CMS\Modules\Pages\Http\Repositories\PageRepository;
 
-class Page404 {
+// templates written for a Page model read it like an array, e.g. $page['content_blocks']
+class Page404 implements \ArrayAccess {
 
     use HasSettings;
 
@@ -29,5 +30,25 @@ class Page404 {
         $this->classes = 'page__error--'.$statusCode;
         $this->settings = settings()->get('pages');
         $this->assetAggregate = app(AssetAggregate::class);
+    }
+
+    public function offsetExists(mixed $offset): bool
+    {
+        return isset($this->{$offset});
+    }
+
+    public function offsetGet(mixed $offset): mixed
+    {
+        return $this->{$offset} ?? null;
+    }
+
+    public function offsetSet(mixed $offset, mixed $value): void
+    {
+        $this->{$offset} = $value;
+    }
+
+    public function offsetUnset(mixed $offset): void
+    {
+        unset($this->{$offset});
     }
 }
