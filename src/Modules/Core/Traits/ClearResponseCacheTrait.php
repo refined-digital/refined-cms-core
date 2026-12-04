@@ -13,8 +13,11 @@ trait ClearResponseCacheTrait
      */
     public static function bootClearResponseCacheTrait()
     {
-        // a no-op when the cache folder doesn't exist
-        $clear = fn () => app(Cache::class)->clear();
+        // a no-op when the cache folder doesn't exist. clear() then returns false, and a
+        // listener returning false stops the later saved listeners, so never return it
+        $clear = function (): void {
+            app(Cache::class)->clear();
+        };
 
         // saved, not updated: a page save that only changes content blocks leaves the page clean
         static::saved($clear);
