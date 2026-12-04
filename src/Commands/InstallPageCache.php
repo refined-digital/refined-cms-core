@@ -12,9 +12,10 @@ class InstallPageCache extends Command
 
     const REWRITE_BLOCK = <<<'APACHE'
 # BEGIN refined page cache
-    # the cache folder is only reachable through the rewrites below, never directly
+    # the cache folder is only reachable through the rewrites below. a direct request goes to
+    # laravel, which has no such page and renders the site's own 404
     RewriteCond %{THE_REQUEST} \s/+page-cache[/?\s] [NC]
-    RewriteRule ^ - [R=404,L]
+    RewriteRule ^ index.php [END]
 
     RewriteCond %{REQUEST_METHOD} =GET
     RewriteCond %{QUERY_STRING} ^$
