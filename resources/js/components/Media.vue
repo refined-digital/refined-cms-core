@@ -57,10 +57,11 @@
 
             <template v-if="modal">
               <span>|</span>
+              <a href="" class="button button--green button--small" @click.prevent.stop="pickedAdd" v-if="ui.media.multiple && picked.length">Add {{ picked.length }} selected</a>
               <a href="" class="button button--red button--small" @click.prevent.stop="close">Close</a>
             </template>
 
-            <template v-if="bulk.length && !show.buttons.controls && ui.media.display === 'list'">
+            <template v-if="bulk.length && !show.buttons.controls && ui.media.display === 'list' && !ui.media.multiple">
               <span>|</span>
               <a href="" class="button button--red button--small" @click.prevent.stop="bulkDelete">Delete</a>
             </template>
@@ -180,12 +181,13 @@
               <div class="media__files" :class="'media__files--'+ui.media.display" id="dropzone-2">
                 <template v-for="file of category.files">
                   <div class="media__file"
+                    :class="{ 'media__file--picked' : picked.includes(file.id) }"
                     v-draggable-media
                     :data-id="file.id"
                     v-if="type === file.type || type === '*' || (type === 'Image' && file.type === 'Video')"
                   >
 
-                    <div class="media__file--control">
+                    <div class="media__file--control" v-if="!ui.media.multiple">
                         <div class="form__checkbox form__checkbox--no-input">
                             <input type="checkbox" v-model="bulk" :id="`item--${file.id}`" name="bulk[]" :value="file.id"/>
                             <label :for="`item--${file.id}`"></label>
@@ -233,6 +235,7 @@
 
               <div class="media__files media__files--list">
                 <div class="media__file"
+                  :class="{ 'media__file--picked' : picked.includes(file.id) }"
                   v-for="file of filterFiles"
                   :data-id="file.id"
                   @click="mediaLoad(file)"
@@ -368,6 +371,9 @@
 
   let categoryClone = {};
   const bulk = ref([]);
+
+  // file ids chosen while the modal is open for several files, in the order they were chosen
+  const picked = ref([]);
 
   let sortable = null;
   let drop = null;
@@ -852,6 +858,9 @@
           response.file.media_category_id = category.value.id;
         }
         media.addFile(response.file);
+        if (props.modal && ui.media.multiple && ['Image', 'Video'].includes(response.file.type)) {
+          picked.value.push(response.file.id);
+        }
       }
     }
 
@@ -913,12 +922,25 @@
       show.tabs.details.file = true;
       show.tabs.details.category = false;
       show.buttons.controls = true;
+    } else if (ui.media.multiple) {
+      picked.value = picked.value.includes(item.id)
+        ? picked.value.filter(id => id !== item.id)
+        : [...picked.value, item.id];
     } else {
       // fire an event for the chosen file
       const newItem = {...item};
       newItem.model = ui.media.model;
       eventBus.emit('selecting-file', newItem);
     }
+  }
+
+  function pickedAdd() {
+    // a picked file can be deleted before it is added
+    eventBus.emit('selecting-files', {
+      model: ui.media.model,
+      ids: picked.value.filter(id => files[id]),
+    });
+    close();
   }
 
   function mediaSave() {
@@ -1133,6 +1155,8 @@
     ui.media.showModal = false;
     ui.media.active = false;
     ui.media.model = 0;
+    ui.media.multiple = false;
+    picked.value = [];
     reset();
     scroll();
     document.querySelector('body').classList.remove('body-has-modal');

@@ -17,6 +17,7 @@ export const useUiStore = defineStore('ui', {
       model: null,
       fieldId: null,
       type: 'image',
+      multiple: false,
     },
     sitemap: {
       active: false,

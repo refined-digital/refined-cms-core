@@ -120,6 +120,10 @@
       }
     }
 
+    &--picked {
+      outline: 3px solid var(--color-main-color-2);
+    }
+
     &--template {
       display: none;
 
@@ -412,6 +416,11 @@
       width: 90%;
       height: 90%;
       z-index: 800;
+    }
+
+    .pages__header aside {
+      flex-basis: auto;
+      white-space: nowrap;
     }
   }
 }

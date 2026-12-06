@@ -215,6 +215,18 @@ Field::make('user_level_id', 'User Level')->type('userLevels')->required();
 Field::make('groups', 'User Group')->type('userGroups');
 ```
 
+#### Image lists
+
+A `repeatable` field with exactly one image field gets an **Add several images** button.
+It opens the media library, where every file clicked or uploaded is selected, and adds a
+row for each. Rows are dragged into order.
+
+```php
+Field::make('photos', 'Photos')->type('repeatable')->extra('fields', [
+    ['name' => 'Photo', 'page_content_type_id' => PageContentType::IMAGE->value, 'field' => 'image'],
+]);
+```
+
 ### Full example (split layout with sections)
 
 ```php

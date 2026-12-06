@@ -24,15 +24,28 @@
         </template>
       </template>
     </rd-repeatable-rows>
+
+    <button class="button button--green repeatable-rows__add" v-if="imageField" @click.prevent.stop="pickImages">
+      <i class="fa fa-images"></i> Add several images
+    </button>
   </div>
 </template>
 
 <script setup>
-  import { ref, watch } from 'vue';
+  import { ref, watch, onMounted, onUnmounted, getCurrentInstance } from 'vue';
   import swal from 'sweetalert';
+  import eventBus from '../eventBus';
+  import { useUiStore } from '../stores/ui';
 
   const props = defineProps(['item', 'name', 'value']);
   const emit = defineEmits(['input', 'update:modelValue']);
+
+  const ui = useUiStore();
+  const pickerId = getCurrentInstance().uid;
+
+  // rows with a single image field can be filled by picking several files at once
+  const imageFields = (props.item.fields || []).filter(field => field.page_content_type_id === 4);
+  const imageField = imageFields.length === 1 ? imageFields[0] : null;
 
   const items = ref([]);
   const values = ref([]);
@@ -41,11 +54,11 @@
     return Date.now().toString(36) + Math.random().toString(36).substr(2);
   }
 
-  function addRepeatable(item) {
+  function addRepeatable(item, content = {}) {
     let data = {};
     item.fields.forEach(field => {
       let f = JSON.parse(JSON.stringify(field));
-      f.content = '';
+      f.content = content[f.field] ?? '';
       f._key = `repeatable_${f.field}_${uid()}`;
       data[f.field] = f;
     });
@@ -54,6 +67,21 @@
     items.value.push(data);
 
   }
+
+  function pickImages() {
+    eventBus.emit('media-set-type', 'Image');
+    ui.media.multiple = true;
+    ui.media.showModal = true;
+    ui.media.model = pickerId;
+  }
+
+  function addImages({ model, ids }) {
+    if (model !== pickerId) return;
+    ids.forEach(id => addRepeatable(props.item, { [imageField.field]: id }));
+  }
+
+  onMounted(() => eventBus.on('selecting-files', addImages));
+  onUnmounted(() => eventBus.off('selecting-files', addImages));
 
   function removeRepeatable(item, index) {
     swal({
