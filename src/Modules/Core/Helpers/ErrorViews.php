@@ -5,6 +5,7 @@ namespace RefinedDigital\CMS\Modules\Core\Helpers;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Support\ViewErrorBag;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Validation\ValidationException;
@@ -42,6 +43,13 @@ class ErrorViews
             return null;
         } else {
             $statusCode = 500;
+        }
+
+        // a 405 or a /storage 404 fails outside the web middleware, and a form in the shell needs its session
+        // and $errors. this session is empty and never saved
+        if (!$request->hasSession()) {
+            $request->setLaravelSession(app('session.store'));
+            view()->share('errors', new ViewErrorBag());
         }
 
         $view = $this->findView($request, $statusCode);
