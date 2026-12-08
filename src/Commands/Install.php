@@ -188,6 +188,11 @@ class Install extends Command
         $file = file_get_contents(app()->environmentFilePath());
         $file = preg_replace($search, $replace, $file);
 
+        // debugbar follows APP_DEBUG when this is unset, so keep it off until it's needed
+        if (!preg_match('/^DEBUGBAR_ENABLED=/m', $file)) {
+            $file = rtrim($file)."\n\nDEBUGBAR_ENABLED=false\n";
+        }
+
         file_put_contents(app()->environmentFilePath(), $file);
 
 
