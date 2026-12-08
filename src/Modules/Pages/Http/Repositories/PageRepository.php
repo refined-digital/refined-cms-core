@@ -361,11 +361,6 @@ class PageRepository extends CoreRepository
             $page->base = $baseHref . implode('/', $url);
         }
 
-        // abort if the page happens to be a holder
-        if ($base == 'Page' && isset($page->page_type) && $page->page_type == 0) {
-            abort(404);
-        }
-
         // is the page active?
         $abort = !$page->active;
         if (auth()->check() && auth()->user()->user_level_id < 3) {
@@ -374,6 +369,20 @@ class PageRepository extends CoreRepository
 
         if ($abort) {
             abort(404);
+        }
+
+        // a holder is only a menu item, so send its url to the first page under it.
+        // temporary, because the first child changes whenever the tree is reordered
+        if ($base == 'Page' && isset($page->page_type) && $page->page_type == 0) {
+            $firstPage = $this->firstPageUnder($page);
+
+            if (!$firstPage) {
+                abort(404);
+            }
+
+            $query = request()->getQueryString();
+
+            return redirect('/' . trim($firstPage->page_url, '/') . ($query ? '?' . $query : ''));
         }
 
         // check if the template exists
@@ -572,6 +581,22 @@ class PageRepository extends CoreRepository
         }
 
         return $data;
+    }
+
+    /**
+     * The first page in the menu under a holder page, looking inside nested holders.
+     */
+    private function firstPageUnder(Page $holderPage): ?Page
+    {
+        foreach (self::menuPagesByParent($holderPage->page_holder_id)->get($holderPage->id, []) as $child) {
+            $firstPage = $child->page_type == 0 ? $this->firstPageUnder($child) : $child;
+
+            if ($firstPage) {
+                return $firstPage;
+            }
+        }
+
+        return null;
     }
 
     /**

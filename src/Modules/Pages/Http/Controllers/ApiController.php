@@ -28,6 +28,11 @@ class ApiController
     {
         $data = $this->pageRepository->findByUri($uri);
 
+        // holder and redirect pages have no data of their own
+        if (class_basename($data) == 'RedirectResponse') {
+            abort(404);
+        }
+
         return new PageDataResource($data);
     }
 
